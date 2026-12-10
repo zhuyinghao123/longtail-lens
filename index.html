@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="description" content="LongTail Lens — a Solana long-tail analytics dashboard. Live CoinGecko data: movers, market breadth, a transparent Health Score, and a shareable daily recap.">
+<meta name="theme-color" content="#0b1020">
+<title>LongTail Lens — Solana Long-Tail Analytics</title>
+<link rel="stylesheet" href="styles.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230b1020'/%3E%3Ccircle cx='16' cy='16' r='7' fill='none' stroke='%23a3e635' stroke-width='3'/%3E%3Ccircle cx='16' cy='16' r='2.5' fill='%23a3e635'/%3E%3C/svg%3E">
+</head>
+<body>
+<header class="topbar">
+  <div class="wrap topbar-inner">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">◎</span>
+      <div>
+        <h1>LongTail Lens</h1>
+        <p class="tagline">Solana long-tail analytics &middot; live market data</p>
+      </div>
+    </div>
+    <div class="top-actions">
+      <span id="liveBadge" class="live-badge" title="Data freshness"><span class="dot"></span><span id="liveBadgeText">Connecting…</span></span>
+      <button id="phantomBtn" class="btn btn-ghost" type="button">Connect Phantom</button>
+      <button id="refreshBtn" class="btn btn-primary" type="button">Refresh</button>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="hero" aria-label="Market overview">
+    <div>
+      <h2>Is the Solana long tail <em>actually</em> alive today?</h2>
+      <p class="hero-sub">Not just prices. LongTail Lens turns live CoinGecko data into breadth, movers and a
+      transparent Health Score — so you can tell a real rally from one token pumping while everything else bleeds.</p>
+      <p class="attr">Data: <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">CoinGecko API</a> &middot; Solana ecosystem &middot; free public API, no key required</p>
+    </div>
+    <div class="stat-grid" id="statGrid" aria-live="polite">
+      <div class="stat"><span class="stat-label">SOL price</span><strong id="statSol">—</strong><span class="stat-sub" id="statSolChg">—</span></div>
+      <div class="stat"><span class="stat-label">Long-tail market cap</span><strong id="statMcap">—</strong><span class="stat-sub" id="statMcapCount">—</span></div>
+      <div class="stat"><span class="stat-label">24h volume</span><strong id="statVol">—</strong><span class="stat-sub">across tracked tokens</span></div>
+      <div class="stat"><span class="stat-label">Market breadth</span><strong id="statBreadth">—</strong><span class="stat-sub" id="statBreadthSub">—</span></div>
+      <div class="stat"><span class="stat-label">Median Health Score</span><strong id="statHealth">—</strong><span class="stat-sub">0–100, see methodology</span></div>
+    </div>
+  </section>
+
+  <section class="card recap" aria-label="Daily recap">
+    <div class="card-head">
+      <h2>Daily recap — auto-written from live data</h2>
+      <button id="copyRecapBtn" class="btn btn-ghost" type="button">Copy recap</button>
+    </div>
+    <p id="recapText" class="recap-text">Loading live data…</p>
+    <p class="card-note" id="recapNote">Generated from the numbers above, not written by hand. Share it anywhere.</p>
+  </section>
+
+  <section class="card" aria-label="Trending">
+    <div class="card-head">
+      <h2>Trending now</h2>
+      <span class="card-note">CoinGecko trending searches, Solana tokens marked ◎</span>
+    </div>
+    <div id="trendingRow" class="trending-row"><p class="muted">Loading trending…</p></div>
+  </section>
+
+  <section class="card" aria-label="Top movers">
+    <div class="card-head">
+      <h2>Top movers — 24h</h2>
+      <div class="seg" role="group" aria-label="Movers filter">
+        <button type="button" class="seg-btn active" data-movers="gainers">Gainers</button>
+        <button type="button" class="seg-btn" data-movers="losers">Losers</button>
+      </div>
+    </div>
+    <div id="moversGrid" class="movers-grid"><p class="muted">Loading movers…</p></div>
+  </section>
+
+  <section class="card" aria-label="Long-tail board">
+    <div class="card-head">
+      <h2>Long-tail board</h2>
+      <label class="watch-toggle"><input type="checkbox" id="watchOnly"> Watchlist only (<span id="watchCount">0</span>)</label>
+    </div>
+    <div class="controls">
+      <input id="searchInput" type="search" placeholder="Search name or symbol — e.g. bonk, jup…" aria-label="Search tokens" autocomplete="off">
+      <select id="capFilter" aria-label="Market cap band">
+        <option value="all">All market caps</option>
+        <option value="micro">Micro &lt; $10M</option>
+        <option value="small">Small $10M – $100M</option>
+        <option value="mid">Mid $100M – $1B</option>
+        <option value="large">Large &gt; $1B</option>
+      </select>
+      <select id="sortSelect" aria-label="Sort by">
+        <option value="mcap">Sort: Market cap</option>
+        <option value="chg24">Sort: 24h change</option>
+        <option value="chg7">Sort: 7d change</option>
+        <option value="vol">Sort: 24h volume</option>
+        <option value="score">Sort: Health Score</option>
+      </select>
+    </div>
+    <p class="card-note">Stablecoins, wrapped assets and gold-backed tokens are excluded — this board is the long tail, not the pegged stuff. Health Score = turnover (30) + momentum (25) + distance from ATH (25) + size (20). Full formula below.</p>
+    <div class="table-wrap">
+      <table id="boardTable">
+        <thead>
+          <tr>
+            <th scope="col">#</th><th scope="col">Token</th><th scope="col" class="num">Price</th>
+            <th scope="col" class="num">24h</th><th scope="col" class="num">7d</th>
+            <th scope="col" class="num">24h volume</th><th scope="col" class="num">Market cap</th>
+            <th scope="col">7d trend</th><th scope="col" class="num">Health</th><th scope="col"><span class="sr-only">Watch</span></th>
+          </tr>
+        </thead>
+        <tbody id="boardBody"><tr><td colspan="10" class="muted">Loading live data from CoinGecko…</td></tr></tbody>
+      </table>
+    </div>
+    <div class="board-foot">
+      <span id="boardCount" class="muted">—</span>
+      <button id="loadMoreBtn" class="btn btn-ghost" type="button">Show more</button>
+    </div>
+  </section>
+
+  <section class="card" aria-label="Methodology">
+    <div class="card-head"><h2>How the Health Score works</h2></div>
+    <ol class="method">
+      <li><strong>Turnover — 30 pts.</strong> 24h volume ÷ market cap. Real trading leaves a footprint; a token nobody trades scores near zero. 30%+ turnover earns full points.</li>
+      <li><strong>Momentum — 25 pts.</strong> 7-day change in a healthy band earns full points; violent swings in either direction lose points, and a 24h spike against a negative 7d trend loses more — classic pump-and-dump shape.</li>
+      <li><strong>Distance from ATH — 25 pts.</strong> The closer a token trades to its all-time high, the higher the score. A token 90% below ATH scores almost nothing here.</li>
+      <li><strong>Size — 20 pts.</strong> Larger market cap earns more: &gt;$100M = 20, $10–100M = 15, $1–10M = 10, &lt;$1M = 5.</li>
+    </ol>
+    <p class="card-note"><strong>70+ Strong</strong> &middot; <strong>45–69 Watch</strong> &middot; <strong>below 45 Fragile</strong>. The score is a screening lens, not financial advice. It is computed in your browser from live CoinGecko numbers — nothing is hard-coded.</p>
+  </section>
+
+  <section class="card" aria-label="How the data is used">
+    <div class="card-head"><h2>How CoinGecko API &amp; Solana are used</h2></div>
+    <div class="two-col">
+      <div>
+        <h3>CoinGecko API (free public API, no key)</h3>
+        <ul class="tight">
+          <li><code>GET /coins/markets</code> — Solana-ecosystem category, 250 tokens, 1h/24h/7d changes, 7d sparklines.</li>
+          <li><code>GET /search/trending</code> — trending searches, cross-checked against the Solana list.</li>
+          <li><code>GET /coins/{id}</code> — ATH, supply, and the Solana contract address (<code>platforms.solana</code>).</li>
+          <li><code>GET /coins/{id}/market_chart</code> — 7d / 30d price history for the detail chart.</li>
+        </ul>
+      </div>
+      <div>
+        <h3>Solana</h3>
+        <ul class="tight">
+          <li>Every token is a Solana-ecosystem asset; contract addresses come from CoinGecko and link out to <a href="https://solscan.io" target="_blank" rel="noopener">Solscan</a>.</li>
+          <li>Connect Phantom (optional, free, no transaction) — your watchlist is shown with your wallet connected.</li>
+          <li>Copy any token's Solana contract address straight from its detail panel.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="wrap footer">
+  <p>LongTail Lens — built Dec 2026 for the CoinGecko × Superteam Long Tail hackathon (Analytics, Data &amp; Media track). Market data by <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">CoinGecko API</a>. Not financial advice. Prices are live and change every minute.</p>
+  <p class="muted">By Zhu Yinghao (@zhuyinghao123) · <a href="https://github.com/zhuyinghao123/longtail-lens" target="_blank" rel="noopener">github.com/zhuyinghao123/longtail-lens</a></p>
+</footer>
+
+<div id="detailOverlay" class="overlay" hidden>
+  <div class="detail" role="dialog" aria-modal="true" aria-labelledby="detailName">
+    <button id="detailClose" class="btn btn-ghost detail-close" type="button" aria-label="Close">✕</button>
+    <div class="detail-head">
+      <img id="detailImg" src="" alt="" width="48" height="48">
+      <div>
+        <h2 id="detailName">—</h2>
+        <p id="detailMeta" class="muted">—</p>
+      </div>
+      <span id="detailScore" class="score-badge">—</span>
+    </div>
+    <div class="detail-stats" id="detailStats"></div>
+    <div class="seg" role="group" aria-label="Chart range">
+      <button type="button" class="seg-btn active" data-days="7">7 days</button>
+      <button type="button" class="seg-btn" data-days="30">30 days</button>
+    </div>
+    <canvas id="detailChart" width="640" height="220" aria-label="Price chart"></canvas>
+    <p id="detailChartNote" class="muted">Loading chart…</p>
+    <p id="detailDesc" class="detail-desc"></p>
+    <div class="detail-links" id="detailLinks"></div>
+    <div class="detail-contract">
+      <span>Solana contract</span>
+      <code id="detailContract">—</code>
+      <button id="copyContractBtn" class="btn btn-ghost" type="button">Copy</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+<script src="app.js"></script>
+</body>
+</html>
